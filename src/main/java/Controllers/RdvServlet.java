@@ -2,16 +2,13 @@ package Controllers;
 
 import Models.*;
 import DAO.*;
-import utils.EmailUtil;
 import jakarta.servlet.*;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.*;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.sql.Date;
-import java.sql.SQLException;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 @WebServlet("/RdvServlet")
@@ -107,94 +104,16 @@ public class RdvServlet extends HttpServlet {
         out.println("th { background: #4CAF50; color: white; }");
         out.println("</style>");
         out.println("</head><body>");
-        out.println("<h1>🔧 Diagnostic - Création Rendez-vous</h1>");
+        out.println("<h1>🔧 Diagnostic - Rendez-vous</h1>");
         out.println("<a href='RdvServlet?action=list' style='display:inline-block;margin-bottom:20px;'>&larr; Retour</a>");
         
         try {
-            // Test 1: Vérifier les médecins
-            out.println("<div class='info'>");
-            out.println("<h3>📋 Liste des médecins</h3>");
-            List<MedecinBean> medecins = medecinDAO.getAll();
-            if (medecins != null && !medecins.isEmpty()) {
-                out.println("<table>");
-                out.println("<tr><th>ID</th><th>Nom</th><th>Spécialité</th></tr>");
-                for (MedecinBean m : medecins) {
-                    out.println("<tr>");
-                    out.println("<td>" + m.getIdmed() + "</td>");
-                    out.println("<td>" + m.getNommed() + "</td>");
-                    out.println("<td>" + m.getSpecialite() + "</td>");
-                    out.println("</tr>");
-                }
-                out.println("</table>");
-            } else {
-                out.println("<p class='error'>❌ Aucun médecin trouvé !</p>");
-            }
-            out.println("</div>");
-            
-            // Test 2: Vérifier les patients
-            out.println("<div class='info'>");
-            out.println("<h3>📋 Liste des patients</h3>");
-            List<PatientBean> patients = patientDAO.getAll();
-            if (patients != null && !patients.isEmpty()) {
-                out.println("<table>");
-                out.println("<tr><th>ID</th><th>Nom</th><th>Email</th></tr>");
-                for (PatientBean p : patients) {
-                    out.println("<tr>");
-                    out.println("<td>" + p.getIdpat() + "</td>");
-                    out.println("<td>" + p.getNom_pat() + "</td>");
-                    out.println("<td>" + (p.getEmail() != null ? p.getEmail() : "Non renseigné") + "</td>");
-                    out.println("</tr>");
-                }
-                out.println("</table>");
-            } else {
-                out.println("<p class='error'>❌ Aucun patient trouvé !</p>");
-            }
-            out.println("</div>");
-            
-            // Test 3: Tester la création avec les premiers éléments
-            if (medecins != null && !medecins.isEmpty() && patients != null && !patients.isEmpty()) {
-                out.println("<div class='info'>");
-                out.println("<h3>🧪 Test de création automatique</h3>");
-                
-                MedecinBean premierMedecin = medecins.get(0);
-                PatientBean premierPatient = patients.get(0);
-                LocalDate demain = LocalDate.now().plusDays(1);
-                String heureTest = "10:00";
-                
-                out.println("<p><strong>Médecin test:</strong> " + premierMedecin.getIdmed() + " - " + premierMedecin.getNommed() + "</p>");
-                out.println("<p><strong>Patient test:</strong> " + premierPatient.getIdpat() + " - " + premierPatient.getNom_pat() + "</p>");
-                out.println("<p><strong>Date test:</strong> " + demain + "</p>");
-                out.println("<p><strong>Heure test:</strong> " + heureTest + "</p>");
-                
-                // Vérifier disponibilité
-                boolean disponible = rdvDAO.isHoraireDisponible(premierMedecin.getIdmed(), demain, heureTest);
-                out.println("<p><strong>Disponibilité:</strong> " + (disponible ? "✅ Disponible" : "❌ Non disponible") + "</p>");
-                
-                if (disponible) {
-                    RdvBean rdv = new RdvBean();
-                    rdv.setIdmed(premierMedecin.getIdmed());
-                    rdv.setIdpat(premierPatient.getIdpat());
-                    rdv.setDate_rdv(Date.valueOf(demain));
-                    rdv.setHeure(heureTest);
-                    
-                    boolean cree = rdvDAO.create(rdv);
-                    if (cree) {
-                        out.println("<p class='success'>✅ Rendez-vous créé avec succès ! ID: " + rdv.getIdrdv() + "</p>");
-                    } else {
-                        out.println("<p class='error'>❌ Échec de la création malgré la disponibilité</p>");
-                    }
-                } else {
-                    out.println("<p class='error'>❌ L'horaire n'est pas disponible</p>");
-                }
-                out.println("</div>");
-            }
-            
-            // Test 4: Afficher les rendez-vous existants
+            // Test: Afficher les rendez-vous existants
             out.println("<div class='info'>");
             out.println("<h3>📅 Rendez-vous existants</h3>");
             List<RdvBean> rdvs = rdvDAO.getAll();
             if (rdvs != null && !rdvs.isEmpty()) {
-                out.println("<table>");
+                out.println("<table border='1'>");
                 out.println("<tr><th>ID</th><th>Médecin</th><th>Patient</th><th>Date</th><th>Heure</th><th>Statut</th></tr>");
                 for (RdvBean r : rdvs) {
                     out.println("<tr>");
@@ -214,17 +133,15 @@ public class RdvServlet extends HttpServlet {
             
         } catch (Exception e) {
             out.println("<div class='error'>");
-            out.println("<h3>❌ Erreur lors du diagnostic</h3>");
+            out.println("<h3>❌ Erreur</h3>");
             out.println("<p>" + e.getMessage() + "</p>");
-            out.println("<pre>");
-            e.printStackTrace(out);
-            out.println("</pre>");
             out.println("</div>");
         }
         
         out.println("</body></html>");
     }
 
+    // ================= AFFICHER FORMULAIRE DE CREATION =================
     private void showCreateForm(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         
@@ -246,7 +163,7 @@ public class RdvServlet extends HttpServlet {
         request.getRequestDispatcher("/RdvViews/createRdv.jsp").forward(request, response);
     }
 
-    // ================= CRÉER UN RENDEZ-VOUS (CORRIGÉ) =================
+    // ================= CRÉER UN RENDEZ-VOUS =================
     private void createRdv(HttpServletRequest request, HttpServletResponse response)
             throws IOException, ServletException {
         try {
@@ -261,88 +178,55 @@ public class RdvServlet extends HttpServlet {
             System.out.println("Date: [" + dateStr + "]");
             System.out.println("Heure: [" + heureStr + "]");
             
-            // Validation complète des champs
+            // Validation
             if (idmed == null || idmed.trim().isEmpty()) {
-                String errorMsg = "Veuillez sélectionner un médecin";
-                System.err.println("❌ " + errorMsg);
-                response.sendRedirect("RdvServlet?action=create&error=" + java.net.URLEncoder.encode(errorMsg, "UTF-8"));
+                response.sendRedirect("RdvServlet?action=create&error=Veuillez sélectionner un médecin");
                 return;
             }
-            
             if (idpat == null || idpat.trim().isEmpty()) {
-                String errorMsg = "Veuillez sélectionner un patient";
-                System.err.println("❌ " + errorMsg);
-                response.sendRedirect("RdvServlet?action=create&error=" + java.net.URLEncoder.encode(errorMsg, "UTF-8"));
+                response.sendRedirect("RdvServlet?action=create&error=Veuillez sélectionner un patient");
                 return;
             }
-            
             if (dateStr == null || dateStr.trim().isEmpty()) {
-                String errorMsg = "Veuillez sélectionner une date";
-                System.err.println("❌ " + errorMsg);
-                response.sendRedirect("RdvServlet?action=create&error=" + java.net.URLEncoder.encode(errorMsg, "UTF-8"));
+                response.sendRedirect("RdvServlet?action=create&error=Veuillez sélectionner une date");
                 return;
             }
-            
             if (heureStr == null || heureStr.trim().isEmpty()) {
-                String errorMsg = "Veuillez sélectionner une heure";
-                System.err.println("❌ " + errorMsg);
-                response.sendRedirect("RdvServlet?action=create&error=" + java.net.URLEncoder.encode(errorMsg, "UTF-8"));
+                response.sendRedirect("RdvServlet?action=create&error=Veuillez sélectionner une heure");
                 return;
             }
             
-            // Vérifier si le médecin existe
+            // Vérifier médecin
             MedecinBean medecin = medecinDAO.getById(idmed);
             if (medecin == null) {
-                String errorMsg = "Médecin non trouvé avec l'ID: " + idmed;
-                System.err.println("❌ " + errorMsg);
-                response.sendRedirect("RdvServlet?action=create&error=" + java.net.URLEncoder.encode(errorMsg, "UTF-8"));
+                response.sendRedirect("RdvServlet?action=create&error=Médecin non trouvé");
                 return;
             }
-            System.out.println("✅ Médecin trouvé: " + medecin.getNommed());
             
-            // Vérifier si le patient existe
+            // Vérifier patient
             PatientBean patient = patientDAO.getById(idpat);
             if (patient == null) {
-                String errorMsg = "Patient non trouvé avec l'ID: " + idpat;
-                System.err.println("❌ " + errorMsg);
-                response.sendRedirect("RdvServlet?action=create&error=" + java.net.URLEncoder.encode(errorMsg, "UTF-8"));
+                response.sendRedirect("RdvServlet?action=create&error=Patient non trouvé");
                 return;
             }
-            System.out.println("✅ Patient trouvé: " + patient.getNom_pat());
             
-            // Convertir la date
-            LocalDate localDate;
-            try {
-                localDate = LocalDate.parse(dateStr);
-            } catch (Exception e) {
-                String errorMsg = "Format de date invalide: " + dateStr;
-                System.err.println("❌ " + errorMsg);
-                response.sendRedirect("RdvServlet?action=create&error=" + java.net.URLEncoder.encode(errorMsg, "UTF-8"));
-                return;
-            }
+            // Convertir date
+            LocalDate localDate = LocalDate.parse(dateStr);
             Date sqlDate = Date.valueOf(localDate);
-            System.out.println("✅ Date convertie: " + sqlDate);
             
-            // Vérifier que la date n'est pas passée
+            // Vérifier date passée
             if (localDate.isBefore(LocalDate.now())) {
-                String errorMsg = "Impossible de prendre un rendez-vous dans le passé (date: " + localDate + ")";
-                System.err.println("❌ " + errorMsg);
-                response.sendRedirect("RdvServlet?action=create&error=" + java.net.URLEncoder.encode(errorMsg, "UTF-8"));
+                response.sendRedirect("RdvServlet?action=create&error=Impossible de prendre un rendez-vous dans le passé");
                 return;
             }
             
-            // Vérifier la disponibilité
-            boolean disponible = rdvDAO.isHoraireDisponible(idmed, localDate, heureStr);
-            System.out.println("Disponibilité: " + disponible);
-            
-            if (!disponible) {
-                String errorMsg = "Cet horaire n'est pas disponible (déjà réservé)";
-                System.err.println("❌ " + errorMsg);
-                response.sendRedirect("RdvServlet?action=create&error=" + java.net.URLEncoder.encode(errorMsg, "UTF-8"));
+            // Vérifier disponibilité
+            if (!rdvDAO.isHoraireDisponible(idmed, localDate, heureStr)) {
+                response.sendRedirect("RdvServlet?action=create&error=Cet horaire n'est pas disponible");
                 return;
             }
             
-            // Créer le rendez-vous
+            // Créer RDV
             RdvBean rdv = new RdvBean();
             rdv.setIdmed(idmed);
             rdv.setIdpat(idpat);
@@ -350,21 +234,50 @@ public class RdvServlet extends HttpServlet {
             rdv.setHeure(heureStr);
             rdv.setStatut("en attente");
             
-            boolean success = rdvDAO.create(rdv);
-            System.out.println("Résultat création: " + (success ? "SUCCÈS" : "ÉCHEC"));
-            
-            if (success) {
-                response.sendRedirect("RdvServlet?action=list&message=Rendez-vous créé avec succès (en attente de confirmation)");
+            if (rdvDAO.create(rdv)) {
+                response.sendRedirect("RdvServlet?action=list&message=Rendez-vous créé avec succès");
             } else {
-                String errorMsg = "Erreur lors de la création. Vérifiez que l'horaire est disponible.";
-                response.sendRedirect("RdvServlet?action=create&error=" + java.net.URLEncoder.encode(errorMsg, "UTF-8"));
+                response.sendRedirect("RdvServlet?action=create&error=Erreur lors de la création");
             }
         } catch (Exception e) {
-            System.err.println("❌ Exception dans createRdv: " + e.getMessage());
             e.printStackTrace();
-            String errorMsg = "Erreur: " + e.getMessage();
-            response.sendRedirect("RdvServlet?action=create&error=" + java.net.URLEncoder.encode(errorMsg, "UTF-8"));
+            response.sendRedirect("RdvServlet?action=create&error=" + e.getMessage());
         }
+    }
+
+    // ================= AFFICHER FORMULAIRE DE MODIFICATION =================
+    private void showUpdateForm(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+        
+        String id = request.getParameter("id");
+        
+        System.out.println("=== showUpdateForm RDV ===");
+        System.out.println("ID reçu: " + id);
+        
+        if (id == null || id.trim().isEmpty()) {
+            response.sendRedirect("RdvServlet?action=list&error=ID manquant");
+            return;
+        }
+        
+        RdvBean rdv = rdvDAO.getById(id);
+        if (rdv == null) {
+            response.sendRedirect("RdvServlet?action=list&error=Rendez-vous non trouvé");
+            return;
+        }
+        
+        List<MedecinBean> medecins = medecinDAO.getAll();
+        List<PatientBean> patients = patientDAO.getAll();
+        
+        request.setAttribute("rdv", rdv);
+        request.setAttribute("medecins", medecins);
+        request.setAttribute("patients", patients);
+        
+        String error = request.getParameter("error");
+        if (error != null && !error.isEmpty()) {
+            request.setAttribute("error", error);
+        }
+        
+        request.getRequestDispatcher("/RdvViews/updateRdv.jsp").forward(request, response);
     }
 
     // ================= MODIFIER UN RENDEZ-VOUS =================
@@ -379,14 +292,70 @@ public class RdvServlet extends HttpServlet {
             String heureStr = request.getParameter("heure");
             String statut = request.getParameter("statut");
             
+            System.out.println("=== UPDATE RDV ===");
+            System.out.println("ID RDV: [" + idrdv + "]");
+            System.out.println("Médecin: [" + idmed + "]");
+            System.out.println("Patient: [" + idpat + "]");
+            System.out.println("Date: [" + dateStr + "]");
+            System.out.println("Heure: [" + heureStr + "]");
+            System.out.println("Statut: [" + statut + "]");
+            
+            // Validation
             if (idrdv == null || idrdv.trim().isEmpty()) {
-                response.sendRedirect("RdvServlet?action=list&error=ID manquant");
+                response.sendRedirect("RdvServlet?action=list&error=ID du rendez-vous manquant");
+                return;
+            }
+            if (idmed == null || idmed.trim().isEmpty()) {
+                response.sendRedirect("RdvServlet?action=update&id=" + idrdv + "&error=Veuillez sélectionner un médecin");
+                return;
+            }
+            if (idpat == null || idpat.trim().isEmpty()) {
+                response.sendRedirect("RdvServlet?action=update&id=" + idrdv + "&error=Veuillez sélectionner un patient");
+                return;
+            }
+            if (dateStr == null || dateStr.trim().isEmpty()) {
+                response.sendRedirect("RdvServlet?action=update&id=" + idrdv + "&error=Veuillez sélectionner une date");
+                return;
+            }
+            if (heureStr == null || heureStr.trim().isEmpty()) {
+                response.sendRedirect("RdvServlet?action=update&id=" + idrdv + "&error=Veuillez sélectionner une heure");
                 return;
             }
             
+            // Vérifier médecin
+            MedecinBean medecin = medecinDAO.getById(idmed);
+            if (medecin == null) {
+                response.sendRedirect("RdvServlet?action=update&id=" + idrdv + "&error=Médecin non trouvé");
+                return;
+            }
+            
+            // Vérifier patient
+            PatientBean patient = patientDAO.getById(idpat);
+            if (patient == null) {
+                response.sendRedirect("RdvServlet?action=update&id=" + idrdv + "&error=Patient non trouvé");
+                return;
+            }
+            
+            // Convertir date
             LocalDate localDate = LocalDate.parse(dateStr);
             Date sqlDate = Date.valueOf(localDate);
             
+            // Vérifier rendez-vous existant
+            RdvBean existingRdv = rdvDAO.getById(idrdv);
+            if (existingRdv == null) {
+                response.sendRedirect("RdvServlet?action=list&error=Rendez-vous non trouvé");
+                return;
+            }
+            
+            // Vérifier disponibilité si changement
+            boolean dateHeureChanged = !existingRdv.getDate_rdv().equals(sqlDate) || 
+                                       !existingRdv.getHeure().equals(heureStr);
+            if (dateHeureChanged && !rdvDAO.isHoraireDisponible(idmed, localDate, heureStr)) {
+                response.sendRedirect("RdvServlet?action=update&id=" + idrdv + "&error=Cet horaire n'est pas disponible");
+                return;
+            }
+            
+            // Mettre à jour
             RdvBean rdv = new RdvBean();
             rdv.setIdrdv(idrdv);
             rdv.setIdmed(idmed);
@@ -396,22 +365,24 @@ public class RdvServlet extends HttpServlet {
             rdv.setStatut(statut);
             
             if (rdvDAO.update(rdv)) {
-                response.sendRedirect("RdvServlet?action=list&message=Rendez-vous modifié");
+                response.sendRedirect("RdvServlet?action=list&message=Rendez-vous modifié avec succès");
             } else {
                 response.sendRedirect("RdvServlet?action=update&id=" + idrdv + "&error=Erreur lors de la modification");
             }
+            
         } catch (Exception e) {
             e.printStackTrace();
-            response.sendRedirect("RdvServlet?action=update&error=" + e.getMessage());
+            String idrdv = request.getParameter("idrdv");
+            response.sendRedirect("RdvServlet?action=update&id=" + idrdv + "&error=" + e.getMessage());
         }
     }
 
+    // ================= LISTER LES RENDEZ-VOUS =================
     private void listRdvs(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         String message = request.getParameter("message");
         String error = request.getParameter("error");
         String filterStatus = request.getParameter("status");
-        String searchMedecin = request.getParameter("medecin");
         
         List<RdvBean> rdvs = rdvDAO.getAll();
         List<MedecinBean> medecins = medecinDAO.getAll();
@@ -428,22 +399,10 @@ public class RdvServlet extends HttpServlet {
         }
         
         // Filtrer par statut
-        if (filterStatus != null && !filterStatus.isEmpty()) {
+        if (filterStatus != null && !filterStatus.isEmpty() && !"all".equals(filterStatus)) {
             List<RdvBean> filtered = new ArrayList<>();
             for (RdvBean rdv : rdvs) {
                 if (filterStatus.equals(rdv.getStatut())) {
-                    filtered.add(rdv);
-                }
-            }
-            rdvs = filtered;
-        }
-        
-        // Filtrer par médecin
-        if (searchMedecin != null && !searchMedecin.isEmpty()) {
-            List<RdvBean> filtered = new ArrayList<>();
-            for (RdvBean rdv : rdvs) {
-                String nom = medecinNoms.get(rdv.getIdmed());
-                if (nom != null && nom.toLowerCase().contains(searchMedecin.toLowerCase())) {
                     filtered.add(rdv);
                 }
             }
@@ -460,6 +419,7 @@ public class RdvServlet extends HttpServlet {
         request.getRequestDispatcher("/RdvViews/listRdv.jsp").forward(request, response);
     }
 
+    // ================= VOIR UN RENDEZ-VOUS =================
     private void viewRdv(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         String id = request.getParameter("id");
@@ -482,28 +442,7 @@ public class RdvServlet extends HttpServlet {
         request.getRequestDispatcher("/RdvViews/viewRdv.jsp").forward(request, response);
     }
 
-    private void showUpdateForm(HttpServletRequest request, HttpServletResponse response)
-            throws ServletException, IOException {
-        String id = request.getParameter("id");
-        
-        if (id == null || id.trim().isEmpty()) {
-            response.sendRedirect("RdvServlet?action=list&error=ID manquant");
-            return;
-        }
-        
-        RdvBean rdv = rdvDAO.getById(id);
-        if (rdv == null) {
-            response.sendRedirect("RdvServlet?action=list&error=Rendez-vous non trouvé");
-            return;
-        }
-        
-        request.setAttribute("rdv", rdv);
-        request.setAttribute("medecins", medecinDAO.getAll());
-        request.setAttribute("patients", patientDAO.getAll());
-        
-        request.getRequestDispatcher("/RdvViews/updateRdv.jsp").forward(request, response);
-    }
-
+    // ================= SUPPRIMER UN RENDEZ-VOUS =================
     private void deleteRdv(HttpServletRequest request, HttpServletResponse response)
             throws IOException {
         
@@ -515,13 +454,13 @@ public class RdvServlet extends HttpServlet {
         }
         
         if (rdvDAO.delete(id)) {
-            response.sendRedirect("RdvServlet?action=list&message=Rendez-vous supprimé");
+            response.sendRedirect("RdvServlet?action=list&message=Rendez-vous supprimé avec succès");
         } else {
-            response.sendRedirect("RdvServlet?action=list&error=Erreur suppression");
+            response.sendRedirect("RdvServlet?action=list&error=Erreur lors de la suppression");
         }
     }
 
-    // ================= CONFIRMER UN RENDEZ-VOUS (AVEC EMAIL) =================
+    // ================= CONFIRMER UN RENDEZ-VOUS =================
     private void confirmRdv(HttpServletRequest request, HttpServletResponse response)
             throws IOException {
         String id = request.getParameter("idrdv");
@@ -531,37 +470,14 @@ public class RdvServlet extends HttpServlet {
             return;
         }
         
-        RdvBean rdv = rdvDAO.getByIdWithDetails(id);
-        if (rdv == null) {
-            response.sendRedirect("RdvServlet?action=list&error=Rendez-vous non trouvé");
-            return;
-        }
-        
         if (rdvDAO.updateStatut(id, "confirmé")) {
-            String dateFormatee = rdv.getDate_rdv().toString() + " à " + rdv.getHeure();
-            
-            boolean emailEnvoye = false;
-            if (rdv.getEmailPatient() != null && !rdv.getEmailPatient().isEmpty()) {
-                emailEnvoye = EmailUtil.envoyerEmailConfirmation(
-                    rdv.getEmailPatient(),
-                    rdv.getNomPatient(),
-                    rdv.getNomMedecin(),
-                    dateFormatee,
-                    id
-                );
-            }
-            
-            if (emailEnvoye) {
-                response.sendRedirect("RdvServlet?action=list&message=Rendez-vous confirmé - Un email a été envoyé au patient");
-            } else {
-                response.sendRedirect("RdvServlet?action=list&message=Rendez-vous confirmé - Attention: L'email n'a pas pu être envoyé");
-            }
+            response.sendRedirect("RdvServlet?action=list&message=Rendez-vous confirmé avec succès");
         } else {
             response.sendRedirect("RdvServlet?action=list&error=Erreur lors de la confirmation");
         }
     }
 
-    // ================= ANNULER UN RENDEZ-VOUS (AVEC EMAIL) =================
+    // ================= ANNULER UN RENDEZ-VOUS =================
     private void cancelRdv(HttpServletRequest request, HttpServletResponse response)
             throws IOException {
         String id = request.getParameter("idrdv");
@@ -571,31 +487,8 @@ public class RdvServlet extends HttpServlet {
             return;
         }
         
-        RdvBean rdv = rdvDAO.getByIdWithDetails(id);
-        if (rdv == null) {
-            response.sendRedirect("RdvServlet?action=list&error=Rendez-vous non trouvé");
-            return;
-        }
-        
         if (rdvDAO.updateStatut(id, "annulé")) {
-            String dateFormatee = rdv.getDate_rdv().toString() + " à " + rdv.getHeure();
-            
-            boolean emailEnvoye = false;
-            if (rdv.getEmailPatient() != null && !rdv.getEmailPatient().isEmpty()) {
-                emailEnvoye = EmailUtil.envoyerEmailAnnulation(
-                    rdv.getEmailPatient(),
-                    rdv.getNomPatient(),
-                    rdv.getNomMedecin(),
-                    dateFormatee,
-                    id
-                );
-            }
-            
-            if (emailEnvoye) {
-                response.sendRedirect("RdvServlet?action=list&message=Rendez-vous annulé - Un email a été envoyé au patient");
-            } else {
-                response.sendRedirect("RdvServlet?action=list&message=Rendez-vous annulé - Attention: L'email n'a pas pu être envoyé");
-            }
+            response.sendRedirect("RdvServlet?action=list&message=Rendez-vous annulé avec succès");
         } else {
             response.sendRedirect("RdvServlet?action=list&error=Erreur lors de l'annulation");
         }
@@ -614,44 +507,14 @@ public class RdvServlet extends HttpServlet {
         
         String statut = "confirmer".equals(action) ? "confirmé" : "annulé";
         int count = 0;
-        int emailCount = 0;
         
         for (String id : ids) {
-            RdvBean rdv = rdvDAO.getByIdWithDetails(id);
-            
-            if (rdv != null && rdvDAO.updateStatut(id, statut)) {
+            if (rdvDAO.updateStatut(id, statut)) {
                 count++;
-                
-                String dateFormatee = rdv.getDate_rdv().toString() + " à " + rdv.getHeure();
-                
-                boolean emailEnvoye = false;
-                if ("confirmer".equals(action)) {
-                    emailEnvoye = EmailUtil.envoyerEmailConfirmation(
-                        rdv.getEmailPatient(),
-                        rdv.getNomPatient(),
-                        rdv.getNomMedecin(),
-                        dateFormatee,
-                        id
-                    );
-                } else {
-                    emailEnvoye = EmailUtil.envoyerEmailAnnulation(
-                        rdv.getEmailPatient(),
-                        rdv.getNomPatient(),
-                        rdv.getNomMedecin(),
-                        dateFormatee,
-                        id
-                    );
-                }
-                
-                if (emailEnvoye) emailCount++;
             }
         }
         
         String message = count + " rendez-vous " + ("confirmer".equals(action) ? "confirmés" : "annulés");
-        if (emailCount > 0) {
-            message += " - " + emailCount + " email(s) envoyé(s)";
-        }
-        
         response.sendRedirect("RdvServlet?action=list&message=" + message);
     }
 }

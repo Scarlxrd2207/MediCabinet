@@ -9,6 +9,7 @@ import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.*;
 
 import java.io.IOException;
+import java.net.URLEncoder;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -117,6 +118,8 @@ public class MedecinServlet extends HttpServlet {
         List<MedecinBean> medecins = medecinDAO.getAll();
         List<String> specialites = medecinDAO.getSpecialites();
         
+        System.out.println("Nombre de médecins dans la liste: " + (medecins != null ? medecins.size() : 0));
+        
         request.setAttribute("medecins", medecins);
         request.setAttribute("specialites", specialites);
         request.setAttribute("totalMedecins", medecinDAO.count());
@@ -137,7 +140,7 @@ public class MedecinServlet extends HttpServlet {
         request.getRequestDispatcher("/MedecinViews/top5Medecins.jsp").forward(request, response);
     }
 
-    // ================= RECHERCHE SIMPLE (existant) =================
+    // ================= RECHERCHE SIMPLE =================
     private void search(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
 
@@ -154,7 +157,7 @@ public class MedecinServlet extends HttpServlet {
         request.getRequestDispatcher("/MedecinViews/listMedecin.jsp").forward(request, response);
     }
     
-    // ================= NOUVELLE RECHERCHE AVANCEE PAR NOM ET SPECIALITE =================
+    // ================= RECHERCHE AVANCEE =================
     private void searchAdvanced(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
 
@@ -168,12 +171,12 @@ public class MedecinServlet extends HttpServlet {
         List<MedecinBean> medecins;
         
         // Si les deux champs sont vides, afficher tous les médecins
-        if ((nom == null || nom.trim().isEmpty()) && (specialite == null || specialite.trim().isEmpty())) {
+        if ((nom == null || nom.trim().isEmpty()) && (specialite == null || specialite.trim().isEmpty() || "all".equals(specialite))) {
             medecins = medecinDAO.getAll();
             request.setAttribute("message", "Affichage de tous les médecins");
         } 
         // Recherche par les deux critères
-        else if (nom != null && !nom.trim().isEmpty() && specialite != null && !specialite.trim().isEmpty()) {
+        else if (nom != null && !nom.trim().isEmpty() && specialite != null && !specialite.trim().isEmpty() && !"all".equals(specialite)) {
             medecins = medecinDAO.searchByNomAndSpecialite(nom, specialite);
             request.setAttribute("message", "Résultats pour: Nom='" + nom + "' et Spécialité='" + specialite + "'");
         }
@@ -244,18 +247,31 @@ public class MedecinServlet extends HttpServlet {
 
         String id = request.getParameter("id");
         
+        System.out.println("=== showUpdateForm ===");
+        System.out.println("ID reçu: " + id);
+        
         if (id == null || id.isEmpty()) {
+            System.out.println("ID manquant, redirection vers liste");
             response.sendRedirect("MedecinServlet?action=list&error=ID manquant");
             return;
         }
 
         MedecinBean medecin = medecinDAO.getById(id);
         if (medecin == null) {
+            System.out.println("Médecin non trouvé pour ID: " + id);
             response.sendRedirect("MedecinServlet?action=list&error=Médecin non trouvé");
             return;
         }
 
+        System.out.println("Médecin trouvé: " + medecin.getNommed());
         request.setAttribute("medecin", medecin);
+        
+        // Récupérer l'erreur éventuelle
+        String error = request.getParameter("error");
+        if (error != null && !error.isEmpty()) {
+            request.setAttribute("error", error);
+        }
+        
         request.getRequestDispatcher("/MedecinViews/updateMedecin.jsp").forward(request, response);
     }
 
@@ -269,9 +285,19 @@ public class MedecinServlet extends HttpServlet {
             String tauxStr = request.getParameter("taux_horaire");
             String lieu = request.getParameter("lieu");
 
+            System.out.println("=== CREATE MEDECIN ===");
+            System.out.println("Nom: " + nommed);
+            System.out.println("Spécialité: " + specialite);
+            System.out.println("Taux: " + tauxStr);
+            System.out.println("Lieu: " + lieu);
+
             // Validation
             if (nommed == null || nommed.trim().isEmpty()) {
                 response.sendRedirect("MedecinServlet?action=create&error=Nom requis");
+                return;
+            }
+            if (nommed.trim().length() < 3) {
+                response.sendRedirect("MedecinServlet?action=create&error=Le nom doit contenir au moins 3 caractères");
                 return;
             }
             if (specialite == null || specialite.trim().isEmpty()) {
@@ -287,10 +313,22 @@ public class MedecinServlet extends HttpServlet {
                 return;
             }
 
+            int taux = 0;
+            try {
+                taux = Integer.parseInt(tauxStr);
+                if (taux <= 0) {
+                    response.sendRedirect("MedecinServlet?action=create&error=Le taux horaire doit être supérieur à 0");
+                    return;
+                }
+            } catch (NumberFormatException e) {
+                response.sendRedirect("MedecinServlet?action=create&error=Taux horaire invalide");
+                return;
+            }
+
             MedecinBean m = new MedecinBean();
             m.setNommed(nommed);
             m.setSpecialite(specialite);
-            m.setTaux_horaire(Integer.parseInt(tauxStr));
+            m.setTaux_horaire(taux);
             m.setLieu(lieu);
 
             if (medecinDAO.create(m)) {
@@ -299,17 +337,15 @@ public class MedecinServlet extends HttpServlet {
                 response.sendRedirect("MedecinServlet?action=create&error=Erreur lors de l'ajout");
             }
 
-        } catch (NumberFormatException e) {
-            response.sendRedirect("MedecinServlet?action=create&error=Taux horaire invalide");
         } catch (Exception e) {
             e.printStackTrace();
-            response.sendRedirect("MedecinServlet?action=create&error=" + e.getMessage());
+            response.sendRedirect("MedecinServlet?action=create&error=" + URLEncoder.encode(e.getMessage(), "UTF-8"));
         }
     }
 
     // ================= MODIFIER UN MEDECIN =================
     private void update(HttpServletRequest request, HttpServletResponse response)
-            throws IOException {
+            throws IOException, ServletException {
 
         try {
             String idmed = request.getParameter("idmed");
@@ -318,8 +354,48 @@ public class MedecinServlet extends HttpServlet {
             String tauxStr = request.getParameter("taux_horaire");
             String lieu = request.getParameter("lieu");
 
+            System.out.println("=== UPDATE MEDECIN ===");
+            System.out.println("ID: " + idmed);
+            System.out.println("Nom: " + nommed);
+            System.out.println("Spécialité: " + specialite);
+            System.out.println("Taux: " + tauxStr);
+            System.out.println("Lieu: " + lieu);
+
+            // Validation
             if (idmed == null || idmed.trim().isEmpty()) {
                 response.sendRedirect("MedecinServlet?action=list&error=ID manquant");
+                return;
+            }
+            if (nommed == null || nommed.trim().isEmpty()) {
+                response.sendRedirect("MedecinServlet?action=update&id=" + idmed + "&error=Le nom est requis");
+                return;
+            }
+            if (nommed.trim().length() < 3) {
+                response.sendRedirect("MedecinServlet?action=update&id=" + idmed + "&error=Le nom doit contenir au moins 3 caractères");
+                return;
+            }
+            if (specialite == null || specialite.trim().isEmpty()) {
+                response.sendRedirect("MedecinServlet?action=update&id=" + idmed + "&error=La spécialité est requise");
+                return;
+            }
+            if (tauxStr == null || tauxStr.trim().isEmpty()) {
+                response.sendRedirect("MedecinServlet?action=update&id=" + idmed + "&error=Le taux horaire est requis");
+                return;
+            }
+            if (lieu == null || lieu.trim().isEmpty()) {
+                response.sendRedirect("MedecinServlet?action=update&id=" + idmed + "&error=Le lieu est requis");
+                return;
+            }
+
+            int taux = 0;
+            try {
+                taux = Integer.parseInt(tauxStr);
+                if (taux <= 0) {
+                    response.sendRedirect("MedecinServlet?action=update&id=" + idmed + "&error=Le taux horaire doit être supérieur à 0");
+                    return;
+                }
+            } catch (NumberFormatException e) {
+                response.sendRedirect("MedecinServlet?action=update&id=" + idmed + "&error=Taux horaire invalide");
                 return;
             }
 
@@ -327,7 +403,7 @@ public class MedecinServlet extends HttpServlet {
             m.setIdmed(idmed);
             m.setNommed(nommed);
             m.setSpecialite(specialite);
-            m.setTaux_horaire(Integer.parseInt(tauxStr));
+            m.setTaux_horaire(taux);
             m.setLieu(lieu);
 
             if (medecinDAO.update(m)) {
@@ -336,11 +412,10 @@ public class MedecinServlet extends HttpServlet {
                 response.sendRedirect("MedecinServlet?action=update&id=" + idmed + "&error=Erreur lors de la modification");
             }
 
-        } catch (NumberFormatException e) {
-            response.sendRedirect("MedecinServlet?action=update&error=Taux horaire invalide");
         } catch (Exception e) {
             e.printStackTrace();
-            response.sendRedirect("MedecinServlet?action=update&error=" + e.getMessage());
+            String idmed = request.getParameter("idmed");
+            response.sendRedirect("MedecinServlet?action=update&id=" + idmed + "&error=" + URLEncoder.encode(e.getMessage(), "UTF-8"));
         }
     }
 
@@ -349,6 +424,9 @@ public class MedecinServlet extends HttpServlet {
             throws IOException {
 
         String id = request.getParameter("id");
+
+        System.out.println("=== DELETE MEDECIN ===");
+        System.out.println("ID: " + id);
 
         if (id == null || id.isEmpty()) {
             response.sendRedirect("MedecinServlet?action=list&error=ID manquant");

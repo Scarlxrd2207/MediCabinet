@@ -10,7 +10,7 @@ public class RdvDAO {
     
     // ==================== VÉRIFICATION DISPONIBILITÉ ====================
     public boolean isHoraireDisponible(String idmed, LocalDate date, String heure) {
-        String sql = "SELECT COUNT(*) FROM rdv WHERE idmed = ? AND date_rdv = ? AND heure = ?";
+        String sql = "SELECT COUNT(*) FROM rdv WHERE idmed = ? AND date_rdv = ? AND heure = ? AND statut != 'annulé'";
         Connection conn = null;
         PreparedStatement pstmt = null;
         ResultSet rs = null;
@@ -25,7 +25,7 @@ public class RdvDAO {
             
             if (rs.next()) {
                 int count = rs.getInt(1);
-                System.out.println("Nombre de RDV existants: " + count);
+                System.out.println("Disponibilité - Médecin: " + idmed + ", Date: " + date + ", Heure: " + heure + " - RDV existants: " + count);
                 return count == 0;
             }
             return true;
@@ -95,6 +95,29 @@ public class RdvDAO {
 
     // ==================== UPDATE ====================
     public boolean update(RdvBean rdv) {
+        System.out.println("=== UPDATE RDV ===");
+        System.out.println("ID: " + rdv.getIdrdv());
+        System.out.println("Médecin: " + rdv.getIdmed());
+        System.out.println("Patient: " + rdv.getIdpat());
+        System.out.println("Date: " + rdv.getDate_rdv());
+        System.out.println("Heure: " + rdv.getHeure());
+        System.out.println("Statut: " + rdv.getStatut());
+        
+        // Vérifier la disponibilité si la date ou l'heure a changé
+        RdvBean existing = getById(rdv.getIdrdv());
+        if (existing != null) {
+            boolean dateHeureChanged = !existing.getDate_rdv().equals(rdv.getDate_rdv()) || 
+                                       !existing.getHeure().equals(rdv.getHeure());
+            if (dateHeureChanged) {
+                System.out.println("Date ou heure modifiée - Vérification disponibilité...");
+                if (!isHoraireDisponible(rdv.getIdmed(), rdv.getDate_rdv().toLocalDate(), rdv.getHeure())) {
+                    System.err.println("❌ Nouvel horaire non disponible");
+                    return false;
+                }
+                System.out.println("✅ Nouvel horaire disponible");
+            }
+        }
+        
         String sql = "UPDATE rdv SET idmed=?, idpat=?, date_rdv=?, heure=?, statut=? WHERE idrdv=?";
         Connection conn = null;
         PreparedStatement pstmt = null;
@@ -110,8 +133,10 @@ public class RdvDAO {
             pstmt.setString(6, rdv.getIdrdv());
             
             int result = pstmt.executeUpdate();
+            System.out.println("Résultat update: " + result + " ligne(s) affectée(s)");
             return result > 0;
         } catch (SQLException e) {
+            System.err.println("Erreur update: " + e.getMessage());
             e.printStackTrace();
             return false;
         } finally {
@@ -133,7 +158,7 @@ public class RdvDAO {
             pstmt.setString(2, idrdv);
             
             int result = pstmt.executeUpdate();
-            System.out.println("Statut mis à jour pour " + idrdv + " vers " + nouveauStatut);
+            System.out.println("Statut mis à jour pour " + idrdv + " vers " + nouveauStatut + " - Résultat: " + result);
             return result > 0;
         } catch (SQLException e) {
             e.printStackTrace();
@@ -165,12 +190,9 @@ public class RdvDAO {
                 r.setDate_rdv(rs.getDate("date_rdv"));
                 r.setHeure(rs.getString("heure"));
                 r.setStatut(rs.getString("statut"));
-                
-                // Debug
-                System.out.println("Récupéré RDV - ID: " + r.getIdrdv() + ", Heure: " + r.getHeure());
-                
                 list.add(r);
             }
+            System.out.println("Nombre de RDV récupérés: " + list.size());
         } catch (SQLException e) {
             e.printStackTrace();
         } finally {
@@ -202,7 +224,10 @@ public class RdvDAO {
                 r.setDate_rdv(rs.getDate("date_rdv"));
                 r.setHeure(rs.getString("heure"));
                 r.setStatut(rs.getString("statut"));
+                System.out.println("RDV trouvé: " + id + " - Statut: " + r.getStatut());
                 return r;
+            } else {
+                System.out.println("RDV non trouvé: " + id);
             }
         } catch (SQLException e) {
             e.printStackTrace();
@@ -265,6 +290,7 @@ public class RdvDAO {
             pstmt = conn.prepareStatement(sql);
             pstmt.setString(1, id);
             int result = pstmt.executeUpdate();
+            System.out.println("RDV supprimé: " + id + " - Résultat: " + result);
             return result > 0;
         } catch (SQLException e) {
             e.printStackTrace();
@@ -322,7 +348,9 @@ public class RdvDAO {
             conn = DatabaseConnection.getConnection();
             stmt = conn.createStatement();
             rs = stmt.executeQuery(sql);
-            if (rs.next()) return rs.getInt(1);
+            if (rs.next()) {
+                return rs.getInt(1);
+            }
         } catch (SQLException e) {
             e.printStackTrace();
         } finally {
@@ -333,6 +361,7 @@ public class RdvDAO {
         return 0;
     }
     
+    // ==================== HORAIRES DISPONIBLES ====================
     public List<String> getHorairesDisponibles(String idmed, LocalDate date) {
         List<String> horairesDisponibles = new ArrayList<>();
         String[] horaires = {"08:00", "08:30", "09:00", "09:30", "10:00", "10:30",
@@ -352,7 +381,7 @@ public class RdvDAO {
     
     public List<String> getHorairesIndisponibles(String idmed, LocalDate date) {
         List<String> horairesIndisponibles = new ArrayList<>();
-        String sql = "SELECT heure FROM rdv WHERE idmed = ? AND date_rdv = ?";
+        String sql = "SELECT heure FROM rdv WHERE idmed = ? AND date_rdv = ? AND statut != 'annulé'";
         Connection conn = null;
         PreparedStatement pstmt = null;
         ResultSet rs = null;

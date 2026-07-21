@@ -1,5 +1,5 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8"%>
-<%@ page import="Models.PatientBean, java.text.SimpleDateFormat" %>
+<%@ page import="Models.PatientBean, java.text.SimpleDateFormat, java.util.Date, java.util.Calendar" %>
 <jsp:include page="../includes/header.jsp">
     <jsp:param name="title" value="Modifier un Patient" />
 </jsp:include>
@@ -7,7 +7,13 @@
 <%
     PatientBean patient = (PatientBean) request.getAttribute("patient");
     String error = request.getParameter("error");
-
+    String success = request.getParameter("success");
+    
+    // Afficher les messages
+    if(success != null && success.equals("1")) {
+        out.println("<div class='alert-success'>✅ Patient modifié avec succès !</div>");
+    }
+    
     if(error != null && !error.isEmpty()) {
         out.println("<div class='alert-err'>❌ " + error + "</div>");
     }
@@ -21,9 +27,20 @@
         String dateNaissance = patient.getDatenais() != null ? sdf.format(patient.getDatenais()) : "";
         String nomPat   = patient.getNom_pat()  != null ? patient.getNom_pat()  : "";
         String emailPat = patient.getEmail()    != null ? patient.getEmail()    : "";
-
-        // Âge initial pour l'affichage
-        int ageInit = patient.getAge();
+        
+        // Recalculer l'âge à partir de la date de naissance pour l'affichage
+        int ageCalcule = 0;
+        if(patient.getDatenais() != null) {
+            Calendar today = Calendar.getInstance();
+            Calendar birth = Calendar.getInstance();
+            birth.setTime(patient.getDatenais());
+            ageCalcule = today.get(Calendar.YEAR) - birth.get(Calendar.YEAR);
+            if (today.get(Calendar.MONTH) < birth.get(Calendar.MONTH) ||
+                (today.get(Calendar.MONTH) == birth.get(Calendar.MONTH) &&
+                 today.get(Calendar.DAY_OF_MONTH) < birth.get(Calendar.DAY_OF_MONTH))) {
+                ageCalcule--;
+            }
+        }
 %>
 
 <style>
@@ -44,31 +61,21 @@
         50% { transform: scale(1.05); }
     }
 
-    @keyframes shimmer {
-        0% { background-position: -1000px 0; }
-        100% { background-position: 1000px 0; }
-    }
-
     @keyframes gradientShift {
         0% { background-position: 0% 50%; }
         50% { background-position: 100% 50%; }
         100% { background-position: 0% 50%; }
     }
 
-    @keyframes rotate {
-        from { transform: rotate(0deg); }
-        to { transform: rotate(360deg); }
+    @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(-5px); }
+        to { opacity: 1; transform: translateY(0); }
     }
-
+    
     @keyframes shake {
         0%, 100% { transform: translateX(0); }
         25% { transform: translateX(-5px); }
         75% { transform: translateX(5px); }
-    }
-
-    @keyframes fadeIn {
-        from { opacity: 0; transform: translateY(-5px); }
-        to { opacity: 1; transform: translateY(0); }
     }
 
     .form-page-wrap {
@@ -85,6 +92,7 @@
         font-size: 13px;
         color: #64748b;
         margin-bottom: 20px;
+        flex-wrap: wrap;
     }
 
     .breadcrumb a {
@@ -96,7 +104,6 @@
 
     .breadcrumb a:hover { 
         color: #764ba2;
-        transform: translateX(2px);
     }
     
     .breadcrumb span { color: #94a3b8; }
@@ -115,7 +122,7 @@
         box-shadow: 0 25px 40px -12px rgba(102,126,234,0.25);
     }
 
-    /* Header dégradé violet (comme create) */
+    /* Header dégradé */
     .form-header {
         background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
         background-size: 200% 200%;
@@ -134,7 +141,7 @@
         width: 200%;
         height: 200%;
         background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
-        animation: rotate 20s linear infinite;
+        animation: pulse 3s ease-in-out infinite;
     }
 
     .form-header h2 {
@@ -152,7 +159,7 @@
         z-index: 1;
     }
 
-    /* Badge ID animé */
+    /* Badge ID */
     .id-badge {
         display: inline-flex;
         flex-direction: column;
@@ -172,7 +179,6 @@
     .id-badge:hover {
         transform: scale(1.02);
         background: rgba(255,255,255,0.2);
-        box-shadow: 0 8px 25px rgba(0,0,0,0.1);
     }
 
     .id-badge .id-label {
@@ -187,8 +193,6 @@
         font-size: 32px;
         font-weight: 800;
         letter-spacing: 3px;
-        font-variant-numeric: tabular-nums;
-        animation: pulse 2s ease-in-out infinite;
     }
 
     .id-badge .id-note {
@@ -197,7 +201,7 @@
         margin-top: 5px;
     }
 
-    /* Badge "N champs modifiés" */
+    /* Badge modification */
     .changed-badge {
         display: inline-flex;
         align-items: center;
@@ -217,7 +221,7 @@
 
     .changed-badge.show { opacity: 1; }
 
-    /* Barre de progression animée */
+    /* Barre de progression */
     .progress-bar {
         height: 4px;
         background: rgba(255,255,255,0.2);
@@ -231,22 +235,9 @@
     .progress-fill {
         height: 100%;
         background: linear-gradient(90deg, #fff, rgba(255,255,255,0.7));
-        width: 100%;
+        width: 0%;
         transition: width 0.6s cubic-bezier(0.65, 0, 0.35, 1);
         border-radius: 4px;
-        position: relative;
-        overflow: hidden;
-    }
-
-    .progress-fill::after {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: 0;
-        bottom: 0;
-        right: 0;
-        background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
-        animation: shimmer 1.5s infinite;
     }
 
     /* Corps du formulaire */
@@ -254,7 +245,7 @@
         padding: 35px 35px 40px;
     }
 
-    /* Groupes de champs avec animations */
+    /* Groupes de champs */
     .form-group {
         margin-bottom: 25px;
         animation: slideInUp 0.5s ease-out;
@@ -285,7 +276,6 @@
     .req { 
         color: #ef4444; 
         font-size: 14px;
-        animation: pulse 1s ease-in-out infinite;
     }
 
     .input-wrap {
@@ -321,20 +311,18 @@
 
     .input-wrap input.valid-field {
         border-color: #22c55e;
-        background: linear-gradient(135deg, #f0fdf4 0%, #ffffff 100%);
+        background: #f0fdf4;
     }
 
     .input-wrap input.invalid-field {
         border-color: #ef4444;
-        background: linear-gradient(135deg, #fef2f2 0%, #ffffff 100%);
+        background: #fef2f2;
         animation: shake 0.3s ease-in-out;
     }
 
-    /* Champ modifié (différent de l'original) */
     .input-wrap input.modified {
         border-color: #f59e0b;
-        background: linear-gradient(135deg, #fffbeb 0%, #ffffff 100%);
-        box-shadow: 0 0 0 2px rgba(245,158,11,0.1);
+        background: #fffbeb;
     }
 
     .input-icon {
@@ -378,17 +366,31 @@
 
     .field-hint.hint-ok  { 
         color: #16a34a;
-        animation: fadeIn 0.3s ease;
     }
     
     .field-hint.hint-err { 
         color: #dc2626;
-        animation: shake 0.3s ease;
     }
 
     .field-hint.hint-mod { 
         color: #d97706;
-        animation: fadeIn 0.3s ease;
+    }
+    
+    /* Info âge */
+    .age-info {
+        background: #f1f5f9;
+        padding: 12px 16px;
+        border-radius: 12px;
+        margin-bottom: 20px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-size: 13px;
+        color: #475569;
+    }
+    
+    .age-info span:first-child {
+        font-size: 20px;
     }
 
     /* Séparateur */
@@ -396,6 +398,42 @@
         height: 1px;
         background: linear-gradient(90deg, transparent, #e2e8f0, transparent);
         margin: 15px 0 25px;
+    }
+
+    /* Alertes */
+    .alert-success {
+        background: linear-gradient(135deg, #f0fdf4, #dcfce7);
+        color: #166534;
+        padding: 14px 20px;
+        border-left: 4px solid #22c55e;
+        border-radius: 12px;
+        font-size: 14px;
+        margin-bottom: 20px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-weight: 500;
+        animation: slideInUp 0.5s ease;
+    }
+    
+    .alert-err {
+        background: linear-gradient(135deg, #fef2f2, #fee2e2);
+        color: #991b1b;
+        padding: 14px 20px;
+        border-left: 4px solid #ef4444;
+        border-radius: 12px;
+        font-size: 14px;
+        margin-bottom: 20px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-weight: 500;
+        animation: slideInUp 0.5s ease;
+    }
+
+    .alert-err a, .alert-success a {
+        color: inherit;
+        font-weight: bold;
     }
 
     /* Boutons */
@@ -423,26 +461,6 @@
         transition: all 0.3s ease;
         box-shadow: 0 4px 15px rgba(102,126,234,0.3);
         font-family: 'Segoe UI', sans-serif;
-        position: relative;
-        overflow: hidden;
-    }
-
-    .btn-submit::before {
-        content: '';
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        width: 0;
-        height: 0;
-        border-radius: 50%;
-        background: rgba(255,255,255,0.3);
-        transform: translate(-50%, -50%);
-        transition: width 0.6s, height 0.6s;
-    }
-
-    .btn-submit:hover::before {
-        width: 300px;
-        height: 300px;
     }
 
     .btn-submit:hover {
@@ -512,27 +530,6 @@
     .toast.error   { background: linear-gradient(135deg, #ef4444, #dc2626); }
     .toast.warning { background: linear-gradient(135deg, #f59e0b, #d97706); }
 
-    /* Alerte erreur serveur */
-    .alert-err {
-        background: linear-gradient(135deg, #fef2f2, #fee2e2);
-        color: #991b1b;
-        padding: 14px 20px;
-        border-left: 4px solid #ef4444;
-        border-radius: 12px;
-        font-size: 14px;
-        margin-bottom: 20px;
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        font-weight: 500;
-        animation: slideInUp 0.5s ease;
-    }
-
-    .alert-err a {
-        color: #991b1b;
-        font-weight: bold;
-    }
-
     @media (max-width: 640px) {
         .form-header, .form-body { padding: 25px 20px; }
         .form-actions { flex-direction: column; }
@@ -557,7 +554,7 @@
 
     <div class="form-card">
 
-        <!-- En-tête animé (même thème que create) -->
+        <!-- En-tête -->
         <div class="form-header">
             <h2>✏️ Modifier un patient</h2>
             <p>Mettez à jour les informations du dossier patient</p>
@@ -573,16 +570,25 @@
             </div>
 
             <div class="progress-bar">
-                <div class="progress-fill" id="progressFill" style="width:100%"></div>
+                <div class="progress-fill" id="progressFill" style="width: 0%;"></div>
             </div>
         </div>
 
         <!-- Formulaire -->
         <div class="form-body">
+            <!-- Affichage de l'âge calculé -->
+            <div class="age-info">
+                <span>🎂</span>
+                <span>Âge actuel : <strong><%= ageCalcule %> ans</strong> (calculé automatiquement à partir de la date de naissance)</span>
+            </div>
+            
             <form action="${pageContext.request.contextPath}/PatientServlet" method="post"
                   id="patientForm" novalidate>
                 <input type="hidden" name="action" value="update">
                 <input type="hidden" name="idpat" value="<%= patient.getIdpat() %>">
+                <input type="hidden" name="original_nom" id="originalNom" value="<%= nomPat %>">
+                <input type="hidden" name="original_date" id="originalDate" value="<%= dateNaissance %>">
+                <input type="hidden" name="original_email" id="originalEmail" value="<%= emailPat %>">
 
                 <!-- Nom complet -->
                 <div class="form-group">
@@ -594,11 +600,11 @@
                         <input type="text" name="nom_pat" id="fNom"
                                value="<%= nomPat %>"
                                autocomplete="name"
-                               oninput="validateField(this, 'nom')">
+                               required>
                         <span class="valid-icon-right" id="vNom">✓</span>
                     </div>
                     <div class="field-hint" id="hNom">
-                        <span>ℹ️</span> Prénom et nom de famille du patient
+                        <span>ℹ️</span> Prénom et nom de famille du patient (minimum 3 caractères)
                     </div>
                 </div>
 
@@ -611,11 +617,11 @@
                         <span class="input-icon">📅</span>
                         <input type="date" name="datenais" id="fDate"
                                value="<%= dateNaissance %>"
-                               oninput="validateField(this, 'date')">
+                               required>
                         <span class="valid-icon-right" id="vDate">✓</span>
                     </div>
                     <div class="field-hint" id="hDate">
-                        <span>ℹ️</span> Le patient doit avoir entre 0 et 120 ans
+                        <span>ℹ️</span> Format : AAAA-MM-JJ (le patient doit avoir entre 0 et 120 ans)
                     </div>
                 </div>
 
@@ -629,11 +635,11 @@
                         <input type="email" name="email" id="fEmail"
                                value="<%= emailPat %>"
                                autocomplete="email"
-                               oninput="validateField(this, 'email')">
+                               required>
                         <span class="valid-icon-right" id="vEmail">✓</span>
                     </div>
                     <div class="field-hint" id="hEmail">
-                        <span>ℹ️</span> Adresse email valide du patient
+                        <span>ℹ️</span> Adresse email valide du patient (ex: nom@domaine.fr)
                     </div>
                 </div>
 
@@ -657,233 +663,249 @@
 
 <script>
 (function() {
-
-    // Valeurs originales pour détecter les modifications
+    // Valeurs originales
     var ORIGINALS = {
-        nom:   '<%= nomPat.replace("'", "\\'") %>',
-        date:  '<%= dateNaissance %>',
-        email: '<%= emailPat.replace("'", "\\'") %>'
+        nom: document.getElementById('originalNom') ? document.getElementById('originalNom').value : '',
+        date: document.getElementById('originalDate') ? document.getElementById('originalDate').value : '',
+        email: document.getElementById('originalEmail') ? document.getElementById('originalEmail').value : ''
     };
-
-    // Règles de validation
-    var RULES = {
-        nom: function(v) { return v.trim().length >= 3; },
-        date: function(v) {
-            if (!v) return false;
-            var d = new Date(v);
-            var now = new Date();
-            var age = now.getFullYear() - d.getFullYear();
-            var monthDiff = now.getMonth() - d.getMonth();
-            if (monthDiff < 0 || (monthDiff === 0 && now.getDate() < d.getDate())) {
-                age--;
-            }
-            return d < now && age >= 0 && age <= 120;
-        },
-        email: function(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); }
-    };
-
-    // Messages
-    var HINTS = {
-        nom: { ok: '✓ Nom valide', err: '⚠ Minimum 3 caractères requis' },
-        date: {
-            ok: function(v) {
-                var d = new Date(v);
-                var now = new Date();
-                var age = now.getFullYear() - d.getFullYear();
-                var monthDiff = now.getMonth() - d.getMonth();
-                if (monthDiff < 0 || (monthDiff === 0 && now.getDate() < d.getDate())) {
-                    age--;
-                }
-                return '✓ Âge calculé : ' + age + ' ans';
-            },
-            err: '⚠ Date invalide ou hors plage (0–120 ans)'
-        },
-        email: { ok: '✓ Adresse email valide', err: '⚠ Format email invalide (ex: nom@domaine.fr)' }
-    };
-
-    var DEFAULT_HINTS = {
-        nom: 'ℹ️ Prénom et nom de famille du patient',
-        date: 'ℹ️ Le patient doit avoir entre 0 et 120 ans',
-        email: 'ℹ️ Adresse email valide du patient'
-    };
-
-    var FIELDS = ['nom', 'date', 'email'];
+    
+    // Éléments
+    var fNom = document.getElementById('fNom');
+    var fDate = document.getElementById('fDate');
+    var fEmail = document.getElementById('fEmail');
+    var submitBtn = document.getElementById('submitBtn');
+    
+    // État de validation
     var valid = { nom: false, date: false, email: false };
     var changed = { nom: false, date: false, email: false };
-    var typingTimeout;
-
-    function capitalize(s) { 
-        return s.charAt(0).toUpperCase() + s.slice(1); 
-    }
-
-    window.validateField = function(el, key) {
-        clearTimeout(typingTimeout);
-        typingTimeout = setTimeout(function() {
-            var ok = RULES[key](el.value);
-            var mod = el.value !== ORIGINALS[key];
-            
-            valid[key] = ok;
-            changed[key] = (mod && ok);
-
-            // Animation des classes
-            if (ok && !mod) {
-                el.classList.add('valid-field');
-                el.classList.remove('invalid-field');
-                el.classList.remove('modified');
-            } else if (ok && mod) {
-                el.classList.add('modified');
-                el.classList.remove('valid-field');
-                el.classList.remove('invalid-field');
-            } else if (!ok && el.value.length > 0) {
-                el.classList.add('invalid-field');
-                el.classList.remove('valid-field');
-                el.classList.remove('modified');
-            } else {
-                el.classList.remove('valid-field');
-                el.classList.remove('invalid-field');
-                el.classList.remove('modified');
-            }
-
-            // Icône de validation
-            var vi = document.getElementById('v' + capitalize(key));
-            if (vi) {
-                vi.style.opacity = ok ? '1' : '0';
-                if (ok) {
-                    vi.style.transform = 'scale(1.2)';
-                    setTimeout(function() { 
-                        if (vi) vi.style.transform = 'scale(1)'; 
-                    }, 200);
-                }
-            }
-
-            // Message d'aide
-            var hi = document.getElementById('h' + capitalize(key));
-            if (hi) {
-                if (!ok && el.value.length > 0) {
-                    hi.innerHTML = '<span>⚠️</span> ' + HINTS[key].err;
-                    hi.className = 'field-hint hint-err';
-                } else if (ok && mod) {
-                    var msg = HINTS[key].ok;
-                    var result = (typeof msg === 'function') ? msg(el.value) : msg;
-                    hi.innerHTML = '<span>✏️</span> ' + result + ' — modifié';
-                    hi.className = 'field-hint hint-mod';
-                } else if (ok) {
-                    var msg = HINTS[key].ok;
-                    var result = (typeof msg === 'function') ? msg(el.value) : msg;
-                    hi.innerHTML = '<span>✅</span> ' + result;
-                    hi.className = 'field-hint hint-ok';
-                } else {
-                    hi.innerHTML = '<span>ℹ️</span> ' + DEFAULT_HINTS[key];
-                    hi.className = 'field-hint';
-                }
-            }
-
-            updateMeta();
-        }, 300);
-    };
-
-    function updateMeta() {
-        var done = 0;
-        for (var i = 0; i < FIELDS.length; i++) {
-            if (valid[FIELDS[i]]) done++;
+    
+    // Fonction de validation du nom
+    function validateNom() {
+        var value = fNom.value.trim();
+        var isValid = value.length >= 3;
+        var isChanged = value !== ORIGINALS.nom;
+        
+        valid.nom = isValid;
+        changed.nom = isChanged && isValid;
+        
+        // Mise à jour visuelle
+        if (isValid && !isChanged) {
+            fNom.classList.add('valid-field');
+            fNom.classList.remove('invalid-field', 'modified');
+            document.getElementById('vNom').style.opacity = '1';
+            document.getElementById('hNom').innerHTML = '<span>✅</span> Nom valide';
+            document.getElementById('hNom').className = 'field-hint hint-ok';
+        } else if (isValid && isChanged) {
+            fNom.classList.add('modified');
+            fNom.classList.remove('valid-field', 'invalid-field');
+            document.getElementById('vNom').style.opacity = '1';
+            document.getElementById('hNom').innerHTML = '<span>✏️</span> Nom modifié - valide';
+            document.getElementById('hNom').className = 'field-hint hint-mod';
+        } else if (!isValid && value.length > 0) {
+            fNom.classList.add('invalid-field');
+            fNom.classList.remove('valid-field', 'modified');
+            document.getElementById('vNom').style.opacity = '0';
+            document.getElementById('hNom').innerHTML = '<span>⚠️</span> Minimum 3 caractères requis';
+            document.getElementById('hNom').className = 'field-hint hint-err';
+        } else {
+            fNom.classList.remove('valid-field', 'invalid-field', 'modified');
+            document.getElementById('vNom').style.opacity = '0';
+            document.getElementById('hNom').innerHTML = '<span>ℹ️</span> Prénom et nom (minimum 3 caractères)';
+            document.getElementById('hNom').className = 'field-hint';
         }
-        var percent = (done / FIELDS.length * 100);
+        
+        updateProgress();
+        return isValid;
+    }
+    
+    // Calculer l'âge à partir d'une date
+    function calculerAge(dateStr) {
+        if (!dateStr) return 0;
+        var today = new Date();
+        var birth = new Date(dateStr);
+        var age = today.getFullYear() - birth.getFullYear();
+        var monthDiff = today.getMonth() - birth.getMonth();
+        if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birth.getDate())) {
+            age--;
+        }
+        return age;
+    }
+    
+    // Validation de la date
+    function validateDate() {
+        var value = fDate.value;
+        var isValid = false;
+        var ageMsg = '';
+        
+        if (value) {
+            var birth = new Date(value);
+            var today = new Date();
+            var age = calculerAge(value);
+            isValid = birth < today && age >= 0 && age <= 120;
+            ageMsg = age + ' ans';
+        }
+        
+        var isChanged = value !== ORIGINALS.date;
+        
+        valid.date = isValid;
+        changed.date = isChanged && isValid;
+        
+        if (isValid && !isChanged) {
+            fDate.classList.add('valid-field');
+            fDate.classList.remove('invalid-field', 'modified');
+            document.getElementById('vDate').style.opacity = '1';
+            document.getElementById('hDate').innerHTML = '<span>✅</span> Date valide (' + ageMsg + ')';
+            document.getElementById('hDate').className = 'field-hint hint-ok';
+        } else if (isValid && isChanged) {
+            fDate.classList.add('modified');
+            fDate.classList.remove('valid-field', 'invalid-field');
+            document.getElementById('vDate').style.opacity = '1';
+            document.getElementById('hDate').innerHTML = '<span>✏️</span> Date modifiée - ' + ageMsg;
+            document.getElementById('hDate').className = 'field-hint hint-mod';
+        } else if (!isValid && value) {
+            fDate.classList.add('invalid-field');
+            fDate.classList.remove('valid-field', 'modified');
+            document.getElementById('vDate').style.opacity = '0';
+            document.getElementById('hDate').innerHTML = '<span>⚠️</span> Date invalide (doit être dans le passé, 0-120 ans)';
+            document.getElementById('hDate').className = 'field-hint hint-err';
+        } else {
+            fDate.classList.remove('valid-field', 'invalid-field', 'modified');
+            document.getElementById('vDate').style.opacity = '0';
+            document.getElementById('hDate').innerHTML = '<span>ℹ️</span> Format : AAAA-MM-JJ';
+            document.getElementById('hDate').className = 'field-hint';
+        }
+        
+        updateProgress();
+        return isValid;
+    }
+    
+    // Validation email
+    function validateEmail() {
+        var value = fEmail.value.trim();
+        var emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        var isValid = emailRegex.test(value);
+        var isChanged = value !== ORIGINALS.email;
+        
+        valid.email = isValid;
+        changed.email = isChanged && isValid;
+        
+        if (isValid && !isChanged) {
+            fEmail.classList.add('valid-field');
+            fEmail.classList.remove('invalid-field', 'modified');
+            document.getElementById('vEmail').style.opacity = '1';
+            document.getElementById('hEmail').innerHTML = '<span>✅</span> Email valide';
+            document.getElementById('hEmail').className = 'field-hint hint-ok';
+        } else if (isValid && isChanged) {
+            fEmail.classList.add('modified');
+            fEmail.classList.remove('valid-field', 'invalid-field');
+            document.getElementById('vEmail').style.opacity = '1';
+            document.getElementById('hEmail').innerHTML = '<span>✏️</span> Email modifié - valide';
+            document.getElementById('hEmail').className = 'field-hint hint-mod';
+        } else if (!isValid && value.length > 0) {
+            fEmail.classList.add('invalid-field');
+            fEmail.classList.remove('valid-field', 'modified');
+            document.getElementById('vEmail').style.opacity = '0';
+            document.getElementById('hEmail').innerHTML = '<span>⚠️</span> Format email invalide (ex: nom@domaine.fr)';
+            document.getElementById('hEmail').className = 'field-hint hint-err';
+        } else {
+            fEmail.classList.remove('valid-field', 'invalid-field', 'modified');
+            document.getElementById('vEmail').style.opacity = '0';
+            document.getElementById('hEmail').innerHTML = '<span>ℹ️</span> Adresse email valide';
+            document.getElementById('hEmail').className = 'field-hint';
+        }
+        
+        updateProgress();
+        return isValid;
+    }
+    
+    // Mettre à jour la barre de progression
+    function updateProgress() {
+        var completed = 0;
+        if (valid.nom) completed++;
+        if (valid.date) completed++;
+        if (valid.email) completed++;
+        
+        var percent = (completed / 3) * 100;
         var progressFill = document.getElementById('progressFill');
         if (progressFill) {
             progressFill.style.width = percent + '%';
-            
-            // Changer la couleur de la barre selon le pourcentage
-            if (percent === 100) {
-                progressFill.style.background = 'linear-gradient(90deg, #22c55e, #16a34a)';
-            } else if (percent >= 50) {
-                progressFill.style.background = 'linear-gradient(90deg, #f59e0b, #d97706)';
-            } else {
-                progressFill.style.background = 'linear-gradient(90deg, #fff, rgba(255,255,255,0.7))';
-            }
         }
-
-        var cnt = 0;
-        for (var i = 0; i < FIELDS.length; i++) {
-            if (changed[FIELDS[i]]) cnt++;
-        }
+        
+        // Compter les modifications
+        var modCount = 0;
+        if (changed.nom) modCount++;
+        if (changed.date) modCount++;
+        if (changed.email) modCount++;
+        
         var changedCountSpan = document.getElementById('changedCount');
-        if (changedCountSpan) changedCountSpan.textContent = cnt;
+        if (changedCountSpan) changedCountSpan.textContent = modCount;
         
         var changedBadge = document.getElementById('changedBadge');
         if (changedBadge) {
-            if (cnt > 0) {
+            if (modCount > 0) {
                 changedBadge.classList.add('show');
             } else {
                 changedBadge.classList.remove('show');
             }
         }
+        
+        // Activer/désactiver bouton submit
+        if (submitBtn) {
+            if (completed === 3 && modCount > 0) {
+                submitBtn.disabled = false;
+                submitBtn.style.opacity = '1';
+            } else {
+                submitBtn.disabled = true;
+                submitBtn.style.opacity = '0.6';
+            }
+        }
     }
-
-    // Validation au submit
+    
+    // Limiter la date max = aujourd'hui
+    if (fDate) {
+        var today = new Date();
+        var yyyy = today.getFullYear();
+        var mm = String(today.getMonth() + 1).padStart(2, '0');
+        var dd = String(today.getDate()).padStart(2, '0');
+        fDate.max = yyyy + '-' + mm + '-' + dd;
+    }
+    
+    // Attacher les événements
+    if (fNom) fNom.addEventListener('input', validateNom);
+    if (fDate) fDate.addEventListener('input', validateDate);
+    if (fEmail) fEmail.addEventListener('input', validateEmail);
+    
+    // Validation initiale
+    validateNom();
+    validateDate();
+    validateEmail();
+    
+    // Validation avant soumission
     var form = document.getElementById('patientForm');
     if (form) {
         form.addEventListener('submit', function(e) {
-            for (var i = 0; i < FIELDS.length; i++) {
-                var k = FIELDS[i];
-                var el = document.getElementById('f' + capitalize(k));
-                if (el) {
-                    validateField(el, k);
-                }
-            }
-
-            var allValid = true;
-            for (var i = 0; i < FIELDS.length; i++) {
-                if (!valid[FIELDS[i]]) {
-                    allValid = false;
-                    break;
-                }
-            }
-
-            if (!allValid) {
+            validateNom();
+            validateDate();
+            validateEmail();
+            
+            if (!valid.nom || !valid.date || !valid.email) {
                 e.preventDefault();
-                showToast('❌ Veuillez corriger les champs en erreur avant de continuer.', 'error');
-                // Focus sur le premier champ invalide
-                for (var i = 0; i < FIELDS.length; i++) {
-                    var k = FIELDS[i];
-                    if (!valid[k]) {
-                        var field = document.getElementById('f' + capitalize(k));
-                        if (field) {
-                            field.focus();
-                            field.classList.add('invalid-field');
-                            setTimeout(function() { 
-                                if (field) field.classList.remove('invalid-field'); 
-                            }, 500);
-                        }
-                        break;
-                    }
-                }
+                showToast('❌ Veuillez corriger les champs en erreur', 'error');
                 return;
             }
-
-            var hasChanges = false;
-            for (var i = 0; i < FIELDS.length; i++) {
-                if (changed[FIELDS[i]]) {
-                    hasChanges = true;
-                    break;
-                }
-            }
-
+            
+            var hasChanges = changed.nom || changed.date || changed.email;
             if (!hasChanges) {
                 e.preventDefault();
-                showToast('⚠️ Aucune modification détectée.', 'warning');
+                showToast('⚠️ Aucune modification détectée', 'warning');
                 return;
             }
-
-            // Feedback visuel
-            var btn = document.getElementById('submitBtn');
-            if (btn) {
-                btn.innerHTML = '<span>⏳</span> Enregistrement en cours...';
-                btn.disabled = true;
-            }
-            showToast('📝 Mise à jour du dossier patient en cours...', 'success');
+            
+            showToast('📝 Enregistrement en cours...', 'success');
         });
     }
-
+    
     // Toast notification
     function showToast(msg, type) {
         var tc = document.getElementById('toastContainer');
@@ -893,50 +915,20 @@
         var icon = (type === 'success') ? '✅' : (type === 'warning') ? '⚠️' : '❌';
         t.innerHTML = '<span>' + icon + '</span> ' + msg;
         tc.appendChild(t);
-        setTimeout(function() { 
-            t.classList.add('show'); 
-        }, 10);
+        setTimeout(function() { t.classList.add('show'); }, 10);
         setTimeout(function() {
             t.classList.remove('show');
-            setTimeout(function() { 
-                if (tc.contains(t)) tc.removeChild(t); 
-            }, 400);
+            setTimeout(function() { if (tc.contains(t)) tc.removeChild(t); }, 400);
         }, 3500);
     }
-
-    // Afficher erreur serveur en toast
+    
+    // Afficher les messages d'erreur serveur
     <% if(error != null && !error.isEmpty()) { %>
         showToast('<%= error.replace("'", "\\'") %>', 'error');
     <% } %>
-
-    // Limiter la date max = aujourd'hui
-    var dateInput = document.getElementById('fDate');
-    if (dateInput) {
-        var today = new Date();
-        var yyyy = today.getFullYear();
-        var mm = String(today.getMonth() + 1).padStart(2, '0');
-        var dd = String(today.getDate()).padStart(2, '0');
-        dateInput.max = yyyy + '-' + mm + '-' + dd;
-    }
-
-    // Animation au chargement
-    document.addEventListener('DOMContentLoaded', function() {
-        // Vérifier les champs pré-remplis
-        for (var i = 0; i < FIELDS.length; i++) {
-            var k = FIELDS[i];
-            var el = document.getElementById('f' + capitalize(k));
-            if (el && el.value) {
-                validateField(el, k);
-            }
-        }
-        
-        // Focus sur le premier champ
-        setTimeout(function() {
-            var firstField = document.getElementById('fNom');
-            if (firstField) firstField.focus();
-        }, 100);
-    });
-
+    <% if(success != null && success.equals("1")) { %>
+        showToast('Patient modifié avec succès !', 'success');
+    <% } %>
 })();
 </script>
 

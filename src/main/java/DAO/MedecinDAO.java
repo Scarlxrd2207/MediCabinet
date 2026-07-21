@@ -22,7 +22,8 @@ public class MedecinDAO {
             if (rs.next()) {
                 String lastId = rs.getString("idmed");
                 if (lastId != null && lastId.contains("-")) {
-                    int num = Integer.parseInt(lastId.split("-")[1]);
+                    String numStr = lastId.split("-")[1];
+                    int num = Integer.parseInt(numStr);
                     return String.format("M-%05d", num + 1);
                 }
             }
@@ -49,7 +50,9 @@ public class MedecinDAO {
             ps.setInt(4, m.getTaux_horaire());
             ps.setString(5, m.getLieu());
 
-            return ps.executeUpdate() > 0;
+            int result = ps.executeUpdate();
+            System.out.println("Médecin créé: " + m.getIdmed() + " - " + m.getNommed());
+            return result > 0;
 
         } catch (Exception e) {
             e.printStackTrace();
@@ -70,6 +73,7 @@ public class MedecinDAO {
             while (rs.next()) {
                 list.add(map(rs));
             }
+            System.out.println("Nombre de médecins récupérés: " + list.size());
 
         } catch (Exception e) {
             e.printStackTrace();
@@ -89,7 +93,7 @@ public class MedecinDAO {
             params.add("%" + nom.trim() + "%");
         }
         
-        if (specialite != null && !specialite.trim().isEmpty()) {
+        if (specialite != null && !specialite.trim().isEmpty() && !"all".equals(specialite)) {
             sql.append(" AND specialite = ?");
             params.add(specialite.trim());
         }
@@ -209,6 +213,8 @@ public class MedecinDAO {
     // ==================== GET BY ID ====================
     public MedecinBean getById(String id) {
         String sql = "SELECT * FROM medecin WHERE idmed=?";
+        
+        System.out.println("Recherche médecin par ID: " + id);
 
         try (Connection conn = getConn();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -216,9 +222,16 @@ public class MedecinDAO {
             ps.setString(1, id);
             ResultSet rs = ps.executeQuery();
 
-            if (rs.next()) return map(rs);
+            if (rs.next()) {
+                MedecinBean m = map(rs);
+                System.out.println("Médecin trouvé: " + m.getNommed());
+                return m;
+            } else {
+                System.out.println("Aucun médecin trouvé avec l'ID: " + id);
+            }
 
         } catch (Exception e) {
+            System.err.println("Erreur getById: " + e.getMessage());
             e.printStackTrace();
         }
 
@@ -238,9 +251,18 @@ public class MedecinDAO {
             ps.setString(4, m.getLieu());
             ps.setString(5, m.getIdmed());
 
-            return ps.executeUpdate() > 0;
+            int result = ps.executeUpdate();
+            System.out.println("=== UPDATE ===");
+            System.out.println("ID: " + m.getIdmed());
+            System.out.println("Nom: " + m.getNommed());
+            System.out.println("Spécialité: " + m.getSpecialite());
+            System.out.println("Taux: " + m.getTaux_horaire());
+            System.out.println("Lieu: " + m.getLieu());
+            System.out.println("Lignes affectées: " + result);
+            return result > 0;
 
         } catch (Exception e) {
+            System.err.println("Erreur update: " + e.getMessage());
             e.printStackTrace();
         }
 
@@ -250,12 +272,14 @@ public class MedecinDAO {
     // ==================== DELETE ====================
     public boolean delete(String id) {
         try (Connection conn = getConn()) {
+            // Vérifier si le médecin a des rendez-vous
             String check = "SELECT COUNT(*) FROM rdv WHERE idmed=?";
             PreparedStatement ps1 = conn.prepareStatement(check);
             ps1.setString(1, id);
 
             ResultSet rs = ps1.executeQuery();
             if (rs.next() && rs.getInt(1) > 0) {
+                System.out.println("Impossible de supprimer: le médecin a des rendez-vous");
                 return false;
             }
 
@@ -263,7 +287,9 @@ public class MedecinDAO {
             PreparedStatement ps2 = conn.prepareStatement(sql);
             ps2.setString(1, id);
 
-            return ps2.executeUpdate() > 0;
+            int result = ps2.executeUpdate();
+            System.out.println("Médecin supprimé: " + id);
+            return result > 0;
 
         } catch (Exception e) {
             e.printStackTrace();
@@ -295,7 +321,7 @@ public class MedecinDAO {
     // ==================== SEARCH ====================
     public List<MedecinBean> search(String keyword) {
         List<MedecinBean> list = new ArrayList<>();
-        String sql = "SELECT * FROM medecin WHERE nommed LIKE ? OR specialite LIKE ?";
+        String sql = "SELECT * FROM medecin WHERE nommed LIKE ? OR specialite LIKE ? ORDER BY nommed";
 
         try (Connection conn = getConn();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -316,10 +342,10 @@ public class MedecinDAO {
         return list;
     }
 
-    // ==================== FILTER ====================
+    // ==================== FILTER BY SPECIALITE ====================
     public List<MedecinBean> getBySpecialite(String spec) {
         List<MedecinBean> list = new ArrayList<>();
-        String sql = "SELECT * FROM medecin WHERE specialite=?";
+        String sql = "SELECT * FROM medecin WHERE specialite=? ORDER BY nommed";
 
         try (Connection conn = getConn();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -346,7 +372,9 @@ public class MedecinDAO {
              Statement stmt = conn.createStatement();
              ResultSet rs = stmt.executeQuery(sql)) {
 
-            if (rs.next()) return rs.getInt(1);
+            if (rs.next()) {
+                return rs.getInt(1);
+            }
 
         } catch (Exception e) {
             e.printStackTrace();
@@ -381,7 +409,32 @@ public class MedecinDAO {
             this.nbConsultations = nbConsultations;
         }
         
-        public MedecinBean getMedecin() { return medecin; }
-        public int getNbConsultations() { return nbConsultations; }
+        public MedecinBean getMedecin() { 
+            return medecin; 
+        }
+        
+        public int getNbConsultations() { 
+            return nbConsultations; 
+        }
+        
+        public String getIdmed() {
+            return medecin.getIdmed();
+        }
+        
+        public String getNommed() {
+            return medecin.getNommed();
+        }
+        
+        public String getSpecialite() {
+            return medecin.getSpecialite();
+        }
+        
+        public int getTaux_horaire() {
+            return medecin.getTaux_horaire();
+        }
+        
+        public String getLieu() {
+            return medecin.getLieu();
+        }
     }
 }

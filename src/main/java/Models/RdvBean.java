@@ -11,14 +11,14 @@ public class RdvBean {
     private String heure;
     private String statut;
 
-    // Champs supplémentaires pour les emails
+    // Champs supplémentaires pour les emails et affichage
     private String emailPatient;
     private String nomPatient;
     private String nomMedecin;
     private String emailMedecin;
 
     public RdvBean() {
-        this.statut = "en attente"; // Statut par défaut
+        this.statut = "en attente";
     }
 
     public RdvBean(String idrdv, String idmed, String idpat, Date date_rdv, String heure, String statut) {
@@ -64,5 +64,37 @@ public class RdvBean {
     public String getDateHeureFormatee() {
         if (date_rdv == null) return "";
         return date_rdv.toString() + " à " + (heure != null ? heure : "");
+    }
+    
+    public String getStatutBadge() {
+        switch(statut) {
+            case "confirmé": return "✅ Confirmé";
+            case "annulé": return "❌ Annulé";
+            default: return "⏳ En attente";
+        }
+    }
+    
+    public String getStatutClass() {
+        switch(statut) {
+            case "confirmé": return "status-confirmed";
+            case "annulé": return "status-cancelled";
+            default: return "status-pending";
+        }
+    }
+    
+    public boolean isEditable() {
+        return !"annulé".equals(statut);
+    }
+    
+    @Override
+    public String toString() {
+        return "RdvBean{" +
+                "idrdv='" + idrdv + '\'' +
+                ", idmed='" + idmed + '\'' +
+                ", idpat='" + idpat + '\'' +
+                ", date_rdv=" + date_rdv +
+                ", heure='" + heure + '\'' +
+                ", statut='" + statut + '\'' +
+                '}';
     }
 }
